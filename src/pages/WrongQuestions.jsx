@@ -97,6 +97,58 @@ export default function WrongQuestions() {
     );
   }, [topicFilteredQuestions, frequency]);
 
+  const isFiltered = selectedTopic !== "all" || frequency !== "all";
+
+  // Downloads filteredQuestions if any filter is active, otherwise all questions
+  function handleDownloadJson() {
+    if (filteredQuestions.length === 0) return;
+
+    const exportPayload = filteredQuestions.map((item) => {
+      const q = item.questions;
+      const options = Array.isArray(q.options) ? q.options : [];
+
+      return {
+        question_id: item.question_id,
+        topic: q.topics?.name || "Uncategorized",
+        topic_id: q.topic_id || null,
+        subtopic_id: q.subtopic_id || null,
+        wrong_count: item.wrong_count,
+        question: q.question || q.question_text || "",
+        options,
+        correct_answer: q.correct_answer,
+        correct_option_text: options[q.correct_answer] ?? null,
+        explanation: q.explanation || "",
+      };
+    });
+
+    const jsonString = JSON.stringify(exportPayload, null, 2);
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+
+    // Build descriptive filename based on active filters
+    const slugParts = ["wrong-questions"];
+    if (selectedTopic !== "all") {
+      const topicObj = availableTopics.find((t) => t.id === selectedTopic);
+      const topicSlug = (topicObj?.name || selectedTopic)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+      slugParts.push(topicSlug);
+    }
+    if (frequency !== "all") {
+      slugParts.push(`freq-${frequency}`);
+    }
+    slugParts.push(new Date().toISOString().slice(0, 10));
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slugParts.join("-")}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   const practiceSets = setSize
     ? Array.from(
       {
@@ -119,19 +171,31 @@ export default function WrongQuestions() {
   return (
     <div className="max-w-4xl mx-auto p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
         <h1 className="text-3xl font-bold">Wrong Questions</h1>
 
-        <button
-          onClick={() => {
-            setPracticeMode(true);
-            setSetSize(null);
-          }}
-          disabled={filteredQuestions.length === 0}
-          className="bg-black text-white px-4 py-2 rounded disabled:opacity-50"
-        >
-          Practice Wrong Questions
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleDownloadJson}
+            disabled={filteredQuestions.length === 0}
+            className="border border-gray-300 bg-white text-gray-800 px-4 py-2 rounded font-medium hover:bg-gray-50 disabled:opacity-50"
+          >
+            {isFiltered
+              ? `Download Filtered JSON (${filteredQuestions.length})`
+              : `Download All JSON (${filteredQuestions.length})`}
+          </button>
+
+          <button
+            onClick={() => {
+              setPracticeMode(true);
+              setSetSize(null);
+            }}
+            disabled={filteredQuestions.length === 0}
+            className="bg-black text-white px-4 py-2 rounded disabled:opacity-50"
+          >
+            Practice Wrong Questions
+          </button>
+        </div>
       </div>
 
       {/* Filters (Topic + Wrong Frequency) */}
